@@ -6,6 +6,7 @@ from imgaug.augmentables.segmaps import SegmentationMapsOnImage
 def is_array(x):
     if not isinstance(x, np.ndarray):
         raise TypeError("variable has to be numpy ndarray")
+    return True
 
 
 # --- image ---
@@ -13,12 +14,14 @@ def is_color_img(img):
     is_array(img)
     if not (img.ndim == 3 and img.shape[-1] == 3):
         raise ValueError("Color Image has to be in shape of (h, w, 3)")
+    return True
 
 
 def is_grey_img(arr):
     is_array(arr)
     if not arr.ndim == 2:
         raise ValueError("Array has to be in shape of (h, w)")
+    return True
 
 
 # --- mask ----
@@ -29,28 +32,33 @@ def is_bool_mask(mask):
     is_mask(mask)
     if mask.dtype != bool:
         raise TypeError("dtype in mask must be boolean")
+    return True
 
 
 def is_segmap(segmap):
     if not isinstance(segmap, SegmentationMapsOnImage):
         raise TypeError("`segmap` is not an instance of `SegmentationMapsOnImage`")
+    return True
 
 
 # --- bbox ----
 def is_bbox(bbox):
     if len(bbox) != 4:
         raise ValueError("len of bbox should be 4")
+    return True
 
 
 def is_bboxes(bboxes):
     bboxes = np.array(bboxes)
     if not (bboxes.ndim == 2 and bboxes.shape[-1] == 4):
         raise ValueError("bboxes should be an array of (n, 4)")
+    return True
 
 
 def is_bbs(bbs):
     if not isinstance(bbs, BoundingBoxesOnImage):
         raise TypeError("`bbs` is not an instance of `BoundingBoxesOnImage`")
+    return True
 
 
 # -------- decorator ----------
