@@ -1,3 +1,8 @@
+import numpy as np
+from imgaug.augmentables.bbs import BoundingBox, BoundingBoxesOnImage
+from imgaug.augmentables.segmaps import SegmentationMapsOnImage
+
+
 def _is_array(x):
     if not isinstance(x, np.ndarray):
         raise TypeError("variable has to be numpy ndarray")
