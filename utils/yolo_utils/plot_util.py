@@ -50,6 +50,28 @@ def show_grid(
             axes[i].set_title(titles[i])
 
 
+def show_beside(
+    imgs,
+    map_title: Callable = None,
+    titles: List = None,
+    cmap="viridis",
+    axis=None,
+    **fig_kw
+):
+    show_grid(imgs, map_title, titles, cmap=cmap, axis=axis, ncols=len(imgs), **fig_kw)
+
+
+def show_below(
+    imgs,
+    map_title: Callable = None,
+    titles: List = None,
+    cmap="viridis",
+    axis=None,
+    **fig_kw
+):
+    show_grid(imgs, map_title, titles, cmap=cmap, axis=axis, ncols=1, **fig_kw)
+
+
 show_batch = show_grid
 
 
