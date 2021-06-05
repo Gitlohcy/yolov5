@@ -12,6 +12,7 @@ def show_grid(
     cmap="viridis",
     axis=None,
     ncols=3,
+    figsize=(10, 10),
     **fig_kw
 ):
     """show grid with required of columns, the number of rows is calculated
@@ -31,7 +32,7 @@ def show_grid(
     extra_row = 1 if rmd else 0
     nrows = len(imgs) // ncols + extra_row
 
-    fig, axes = plt.subplots(nrows=nrows, ncols=ncols, **fig_kw)
+    fig, axes = plt.subplots(nrows=nrows, ncols=ncols, figsize=figsize, **fig_kw)
     axes = axes.ravel() if is_array(axes) else [axes]
 
     # hide empty ax in last row
