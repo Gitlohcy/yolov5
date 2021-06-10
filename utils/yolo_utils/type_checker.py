@@ -24,6 +24,15 @@ def is_grey_img(arr):
     return True
 
 
+def is_2d_img(img: np.ndarray, warn=False):
+    if is_color_img(img) or is_grey_img(img):
+        return True
+    else:
+        if warn:
+            raise ValueError("invalid 2 dimension numpy Image")
+        return False
+
+
 # --- mask ----
 is_mask = is_grey_img
 
@@ -116,6 +125,7 @@ def dec_checker(checker_func):
 
 is__color_img = dec_checker(is_color_img)
 is__grey_img = dec_checker(is_grey_img)
+is__2d_img = dec_checker(is_2d_img)
 is__mask = dec_checker(is_mask)
 is__segmap = dec_checker(is_segmap)
 is__bbox = dec_checker(is_bbox)
