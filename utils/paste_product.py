@@ -411,6 +411,25 @@ class PasteProduct:
             fu.write_img_and_bboxes(img, bbox, img_dest, lbl_dest)
 
 
+class PasteOnLabeledImage(PasteProduct):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+    def paste_on_labeled_img(self, back_img, labels):
+        '''paste the segmented front_img into back_img with existing labeled bounding boxes
+        labels should be in [class_id, x1, y1, x2, y2] format
+
+        back_img: np.ndarray
+            background img to be pasted with front_img. 
+             only color img (H x W x 3)is allowed, this issue is supposed to be fixed in future.
+
+        labels: np.ndarray | torch.tensor
+            labels should be in [class_id, x1, y1, x2, y2] format with the shape of N x 5
+        '''
+
+        back_img, labels = self.paste_front_imgs(back_img, num2gen=1)
+        return back_img, labels
+
 def create_paste_instance(paste_data_yaml, paste_hyp_yaml, cache="front"):
 
     with open(str(paste_data_yaml)) as f:

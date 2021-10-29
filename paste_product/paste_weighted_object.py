@@ -6,7 +6,7 @@ if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
 from typing import List
-from utils.paste_product import PasteProduct
+from utils.paste_product import PasteOnLabeledImage
 from utils.paste_product import create_paste_instance
 import utils.yolo_utils.file_util as fu
 import utils.yolo_utils.plot_util as pu
@@ -172,7 +172,7 @@ def cat_and_angle_weight(cat_and_img_df, img_df_with_angle_weight):
 
 
 
-class PasteWeightedProduct(PasteProduct):
+class PasteWeightedProduct(PasteOnLabeledImage):
 
     def __init__(self,
                  hyp_dict,
