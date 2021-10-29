@@ -5,7 +5,10 @@ import yaml
 from pathlib import Path
 from utils.yolo_utils.imgaug_util import stochastic_params, show_dist
 from imgaug import parameters as iap
-
+from utils.general import xywh2xyxy, xywhn2xyxy, xyxy2xywhn, xyn2xy
+from torch import is_tensor
+from utils.yolo_utils.type_checker import is_color_img
+from bbox_util import convert_labels
 
 class PasteProduct:
 
@@ -415,7 +418,7 @@ class PasteOnLabeledImage(PasteProduct):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-    def paste_on_labeled_img(self, back_img, labels):
+    def _paste_on_labeled_img(self, back_img, labels):
         '''paste the segmented front_img into back_img with existing labeled bounding boxes
         labels should be in [class_id, x1, y1, x2, y2] format
 
@@ -429,6 +432,54 @@ class PasteOnLabeledImage(PasteProduct):
 
         back_img, labels = self.paste_front_imgs(back_img, num2gen=1)
         return back_img, labels
+
+    def paste_on_labeled_img(self, back_img, labels, label_format='xyxy'):
+        '''paste the segmented front_img into back_img with existing labeled bounding boxes
+        labels should be in [class_id, x1, y1, x2, y2] format
+
+        back_img: np.ndarray
+            background img to be pasted with front_img. 
+             only color img (H x W x 3)is allowed, this issue is supposed to be fixed in future.
+
+        labels: np.ndarray | torch.tensor
+            labels should be formated in [class_id, *bbox] with the shape of N x 5
+            the bbox format can be specify in the bbox_format, which eventually will transform into 
+            N x [cls_id, x1, y1, x2, y2]
+
+        bboxx_format: str {'xyxy', 'xywh', 'xywh_normed'}
+            Determines the type of the bbox and will be transform into 2 dimension array with
+            the format [[cls_id, x1, y1, x2, y2]]
+        
+            format allowed:
+
+                'xyxy' (default) : array like [[class_id, x1, y1, x2, y2]] with dtype (int)
+
+                'xywh' : array like [[class_id, x, y  width, height]] with dtype (int)
+
+                'xywh_normed' : array like [[class_id, x, y, width, height]] (normalized) with dtype (float32)
+        '''
+        if not is_color_img(back_img):
+            raise ValueError('only RGB color img with np.ndarray format is allowed')
+
+        labels = convert_labels(labels, label_format, 'xyxy')
+
+        if is_tensor(labels):
+            label_type = 'tensor'
+            labels = labels.numpy().astype('int')
+        elif isinstance(labels, np.ndarray):
+            label_type = 'numpy'
+        else:
+            raise TypeError('Labels type not supported')
+
+        back_img, labels = self._paste_on_labeled_img(back_img, labels)
+        labels = convert_labels(labels, 'xyxy', label_format)
+
+
+        if label_format == 'tensor':
+            labels = torch.from_numpy(labels)
+        
+        return back_img, labels
+
 
 def create_paste_instance(paste_data_yaml, paste_hyp_yaml, cache="front"):
 
