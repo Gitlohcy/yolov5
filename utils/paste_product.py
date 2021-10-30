@@ -8,7 +8,7 @@ from imgaug import parameters as iap
 from utils.general import xywh2xyxy, xywhn2xyxy, xyxy2xywhn, xyn2xy
 from torch import is_tensor
 from utils.yolo_utils.type_checker import is_color_img
-from bbox_util import convert_labels
+from utils.yolo_utils.bbox_util import convert_labels
 
 class PasteProduct:
 
