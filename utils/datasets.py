@@ -31,6 +31,31 @@ from utils.general import check_dataset, check_requirements, check_yaml, clean_s
     xywh2xyxy, xywhn2xyxy, xyxy2xywhn, xyn2xy
 from utils.torch_utils import torch_distributed_zero_first
 
+
+# import yaml
+# from utils.paste_product import PasteProduct
+from paste_product.paste_weighted_object import create_paste_product
+
+
+def create_train_paster():
+
+    ROOT = Path.home() / 'yolov5'
+
+    paste_data_yaml = ROOT/'paste_product'/'train_data.yaml'
+    paste_hyp_yaml = ROOT/'paste_product'/'train_hyp.yaml'
+    paste_train = create_paste_product(paste_data_yaml, paste_hyp_yaml, cache=None)
+
+    corrupted_imgs = ['h45__wangwang_coco_orange/0000028.jpg',
+                    'h45__wangwang_coco_orange/0000029.jpg',
+                    'h45__wangwang_coco_orange/0000030.jpg']
+
+
+    # paste_train = create_paste_instance('train_data.yaml', 'train_hyp.yaml', cache=None)
+    paste_train.filter_front_img(corrupted_imgs)
+
+    return paste_train
+
+
 # Parameters
 HELP_URL = 'https://github.com/ultralytics/yolov5/wiki/Train-Custom-Data'
 IMG_FORMATS = ['bmp', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'dng', 'webp', 'mpo']  # acceptable image suffixes
@@ -41,6 +66,8 @@ NUM_THREADS = min(8, os.cpu_count())  # number of multiprocessing threads
 for orientation in ExifTags.TAGS.keys():
     if ExifTags.TAGS[orientation] == 'Orientation':
         break
+
+
 
 
 def get_hash(paths):
@@ -380,6 +407,10 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
         self.stride = stride
         self.path = path
         self.albumentations = Albumentations() if augment else None
+        # self.paster = create_paste_product(PASTE_DATA_YAML, PASTE_HYP_YAML, cache=None) if augment else None
+
+        if self.augment:
+            self.paster = create_train_paster()
 
         try:
             f = []  # image files
@@ -564,13 +595,18 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
                                                  scale=hyp['scale'],
                                                  shear=hyp['shear'],
                                                  perspective=hyp['perspective'])
-
+        
+        #shape of img should not change after pasting
+        # if self.augment and self.paster:
+        #     img, labels = self.paster.paste_cre(img, labels)
+                                                 
         nl = len(labels)  # number of labels
-        if nl:
+        if nl: 
             labels[:, 1:5] = xyxy2xywhn(labels[:, 1:5], w=img.shape[1], h=img.shape[0], clip=True, eps=1E-3)
 
         if self.augment:
             # Albumentations
+            
             img, labels = self.albumentations(img, labels)
             nl = len(labels)  # update after albumentations
 
