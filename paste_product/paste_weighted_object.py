@@ -175,13 +175,8 @@ def cat_and_angle_weight(cat_and_img_df, img_df_with_angle_weight):
 class PasteWeightedProduct(PasteOnLabeledImage):
 
     def __init__(self,
-                 hyp_dict,
-                 coco_path,
-                 back_img_path=None,
-                 front_img_path=None,
-                 cls_names: List[str] = None):
-        super().__init__(hyp_dict, coco_path, back_img_path, front_img_path,
-                         cls_names)
+                 *args, **kwargs):
+        super().__init__(*args, **kwargs)
 
         self.set_angle_weights()
         self.set_img_cat_angle_df()
@@ -279,8 +274,7 @@ def create_paste_product(paste_data_yaml, paste_hyp_yaml, cache="front"):
     paste_p = PasteWeightedProduct(
         paste_hyp_dict,
         coco_path,
-        front_img_path=front_img_path,
-        back_img_path=back_img_path,
+        img_root_dir=front_img_path
     )
     if cache in ["front", "back"]:
         paste_p.cache_imgs(cache)
