@@ -39,6 +39,9 @@ class PasteProduct:
         self.reset_augs()
         self.reset_data_dist()
 
+        if self.img_root_dir.is_dir():
+            self.set_front_fnames(self.img_root_dir)
+
     def set_back_fnames(self, back_img_path):
         self.back_img_path = Path(back_img_path)
         print("reading back_img paths...")
@@ -47,12 +50,11 @@ class PasteProduct:
         )
 
     def set_front_fnames(self, front_img_path):
-        self.front_img_path = Path(front_img_path)
-        print("reading front_img paths...")
         self.front_fnames = [
-            f"{p.parent.name}/{p.name}"
-            for p in fu.img_list_from(self.front_img_path, self.img_file_type)
+            fname for fname in self.coco_df['images']['file_name']
+            if (self.img_root_dir / fname).is_file()
         ]
+        
 
     def set_coco(self, coco_path):
         self.coco_path = Path(coco_path)
@@ -69,6 +71,7 @@ class PasteProduct:
         self.coco_df["images"] = pd.DataFrame.from_records(self.coco.imgs).T
         self.coco_df["annotations"] = pd.DataFrame.from_records(self.coco.anns).T
         self.coco_df["categories"] = pd.DataFrame(self.coco.cats).T
+        self.anns_df = self.coco_df["annotations"]
 
     def set_hyp_dict(self, hyp_dict):
         ## assign tuple for range between (min, max) in imgaug library
@@ -202,6 +205,9 @@ class PasteProduct:
             raise ValueError(f"only {options} allowed")
 
     def next_batch(self, n):
+        '''the annotation receord should be find by `get_batch_img_ids` as all the filter logic
+         will be done in the image_df
+        '''
         def check_len(list_, len_ids):
             if not len(list_) == len_ids:
                 raise ValueError("Length of Value does not match length of img_ids")
