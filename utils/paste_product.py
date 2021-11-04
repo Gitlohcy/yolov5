@@ -10,6 +10,7 @@ from torch import is_tensor
 from utils.yolo_utils.type_checker import is_color_img
 from utils.yolo_utils.bbox_util import convert_labels
 
+
 class PasteProduct:
 
     img_file_type = [".jpg", ".png", ".jpeg"]
@@ -35,6 +36,8 @@ class PasteProduct:
         self.set_coco_df()
         self.img_root_dir = img_root_dir if img_root_dir else self.coco_path.parent
         # self.set_mask(cls_names)
+        self.set_front_fnames(self.img_root_dir)
+        # self.filter_front_img([]) # start filter for first time to remove file not found in self.front_fnames
         self.set_hyp_dict(hyp_dict)
         self.reset_augs()
         self.reset_data_dist()
@@ -208,12 +211,18 @@ class PasteProduct:
         '''the annotation receord should be find by `get_batch_img_ids` as all the filter logic
          will be done in the image_df
         '''
-        def check_len(list_, len_ids):
-            if not len(list_) == len_ids:
-                raise ValueError("Length of Value does not match length of img_ids")
+        # check len with img_ids batch
+        def verify_batch_items(img_ids, batch_item):
+            if len(img_ids) != len(batch_item):
+                for img_id, batch_item in zip(img_ids, batch_item):
+                    print(f"img_id:  {img_id}")
+                    print(f"type batch_item: {type(batch_item)}")
+                raise ValueError("Length of item in next batch does not match length of img_ids")
+            
 
         file_names, imgs, masks, cls_ids = [], [], [], []
 
+        # batch should be based on img_ids, as all the filter logic will done on image_df
         img_ids = self.get_batch_img_ids(n, by="image")
         anns = self.get_anns_by_img_ids(img_ids)
         for ann in anns:
@@ -230,7 +239,7 @@ class PasteProduct:
                 if mask is None:
                     print(f"segmentation not found for ann_id: <{ann['id']}>")
                     continue
-
+                
                 masks.append(mask)
                 file_names.append(fname)
                 imgs.append(imageio.imread(fpath))
@@ -239,8 +248,8 @@ class PasteProduct:
                 print(f'image_id: <{img_id}>not found')
                 continue
 
-        for items in [file_names, imgs, masks, cls_ids]:
-            check_len(items, len(img_ids))
+        for batch_item in [file_names, imgs, masks, cls_ids]:
+            verify_batch_items(img_ids, batch_item)
 
         return file_names, imgs, masks, cls_ids
 
