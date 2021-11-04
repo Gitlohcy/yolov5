@@ -37,7 +37,7 @@ class PasteProduct:
         self.img_root_dir = img_root_dir if img_root_dir else self.coco_path.parent
         # self.set_mask(cls_names)
         self.set_front_fnames(self.img_root_dir)
-        # self.filter_front_img([]) # start filter for first time to remove file not found in self.front_fnames
+        self.filter_front_img([]) # start filter for first time to remove file not found in self.front_fnames
         self.set_hyp_dict(hyp_dict)
         self.reset_augs()
         self.reset_data_dist()
