@@ -49,6 +49,7 @@ from utils.loggers.wandb.wandb_utils import check_wandb_resume
 from utils.metrics import fitness
 from utils.loggers import Loggers
 from utils.callbacks import Callbacks
+from parse_args import train_namespace
 
 LOGGER = logging.getLogger(__name__)
 LOCAL_RANK = int(os.getenv('LOCAL_RANK', -1))  # https://pytorch.org/docs/stable/elastic/run.html
@@ -603,60 +604,9 @@ def main(opt, callbacks=Callbacks()):
 
 
 def parse_debug_opt():
-    project_dir = Path.home()/'yolov5'
-
-    PROJECT = 'debug'
-    save_name = 'test_opt'
-    hyp_yaml = Path('data/hyps/hyp.scratch.yaml')
-    # hyp_custom_yaml = Path('hyp_custom.yaml')
-    # data_yaml = Path('test_opt_data.yaml')
-    data_yaml = Path('data/coco128.yaml')
-    weight_file = Path('yolov5s.pt')
-    cfg_yaml = (project_dir/ 'models/yolov5s.yaml').resolve()
-    epochs = 1
-    batch_size = 8
-    img_size = 640
-    no_save = True
-
-    train_opt = argparse.Namespace(project=PROJECT,
-                               name=save_name,
-                               batch_size=batch_size,
-                               imgsz=img_size,
-                               cfg=cfg_yaml,
-                               data=data_yaml,
-                               epochs=epochs,
-                               hyp=hyp_yaml,
-                               nosave=no_save,
-                               weights=weight_file,
-                               resume=False,
-                               save_period=-1,
-                               upload_dataset=False,
-                               
-                               artifact_alias='latest',
-                               adam=False,
-                               bbox_interval=-1,
-                               bucket='',
-                               cache=None,
-                               device='',
-                               entity=None,
-                               evolve=None,
-                               exist_ok=False,
-                               freeze=0,
-                               image_weights=False,
-                               label_smoothing=0.0,
-                               linear_lr=False,
-                               local_rank=-1,
-                               multi_scale=False,
-                               noautoanchor=False,
-                               noval=False,
-                               patience=100,
-                               quad=False,
-                               rect=False,
-                               single_cls=False,
-                               sync_bn=False,
-                               workers=8)
-
-    return train_opt
+    opt = train_namespace
+    opt.resume = False
+    return opt
 
 def run(**kwargs):
     # Usage: import train; train.run(data='coco128.yaml', imgsz=320, weights='yolov5m.pt')
@@ -667,7 +617,6 @@ def run(**kwargs):
 
 
 if __name__ == "__main__":
-    # opt = parse_opt()
     opt = parse_debug_opt()
     print(opt)
     main(opt)

@@ -56,6 +56,16 @@ RANK = int(os.getenv('RANK', -1))
 WORLD_SIZE = int(os.getenv('WORLD_SIZE', 1))
 
 
+import json
+def dump_nampespace_to_file(namespace_opt, save_file='opt_dict.txt'):
+    opt_dict = vars(namespace_opt)
+    for k,v in opt_dict.items():
+        if isinstance(v, Path):
+            opt_dict[k] = str(v)
+    with open(save_file, 'w') as f:
+        json.dump(opt_dict, f)
+
+
 def train(hyp,  # path/to/hyp.yaml or hyp dictionary
           opt,
           device,
@@ -612,4 +622,5 @@ def run(**kwargs):
 
 if __name__ == "__main__":
     opt = parse_opt()
+    dump_nampespace_to_file(opt)
     main(opt)

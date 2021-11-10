@@ -407,10 +407,11 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
         self.stride = stride
         self.path = path
         self.albumentations = Albumentations() if augment else None
-        # self.paster = create_paste_product(PASTE_DATA_YAML, PASTE_HYP_YAML, cache=None) if augment else None
+
 
         if self.augment:
             self.paster = create_train_paster()
+            # self.paster = None
 
         try:
             f = []  # image files
@@ -579,12 +580,28 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
             # Load image
             img, (h0, w0), (h, w) = load_image(self, index)
 
+            # ---------------- paste ---------------
+            labels = self.labels[index].copy()
+            
+
+            if self.augment and self.paster:
+
+                if labels.size:  
+                    labels[:, 1:] = xywhn2xyxy(labels[:, 1:], w, h)
+                img, labels = self.paster._paste_on_labeled_img(img[...,::-1], labels) #BGR to RGB img
+                img = img[..., ::-1] #RGB to BGR img
+                hw_pasted = img.shape
+                labels[:, 1:] = xyxy2xywhn(labels[:, 1:], hw_pasted[1], hw_pasted[0])
+            # ---------------- paste end ---------------
+
+            
+
             # Letterbox
             shape = self.batch_shapes[self.batch[index]] if self.rect else self.img_size  # final letterboxed shape
             img, ratio, pad = letterbox(img, shape, auto=False, scaleup=self.augment)
             shapes = (h0, w0), ((h / h0, w / w0), pad)  # for COCO mAP rescaling
 
-            labels = self.labels[index].copy()
+            
             if labels.size:  # normalized xywh to pixel xyxy format
                 labels[:, 1:] = xywhn2xyxy(labels[:, 1:], ratio[0] * w, ratio[1] * h, padw=pad[0], padh=pad[1])
 
@@ -596,9 +613,7 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
                                                  shear=hyp['shear'],
                                                  perspective=hyp['perspective'])
         
-        #shape of img should not change after pasting
-        # if self.augment and self.paster:
-        #     img, labels = self.paster.paste_cre(img, labels)
+        
                                                  
         nl = len(labels)  # number of labels
         if nl: 
