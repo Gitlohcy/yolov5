@@ -285,7 +285,7 @@ class PasteProduct:
         id_is_match = self.coco_df["images"]["id"].isin(self.anns_df["image_id"])
         img_is_chosen = fname_is_exist & id_is_match
         self.coco_df["images"] = self.coco_df["images"][img_is_chosen]
-        self.coco_df["images"].reset_index(inplace=True)
+        self.coco_df["images"].reset_index(inplace=True, drop=True)
 
     def cache_imgs(self, which):
         if which == "back":
