@@ -266,7 +266,7 @@ def create_paste_product(paste_data_yaml, paste_hyp_yaml, cache="front"):
     coco_path = Path(paste_data_dict["coco_path"])
 
     if not (front_img_path.is_file() or front_img_path.is_dir()):
-        raise ValueError("front_img_path is no a valid file or directory path")
+        raise ValueError("front_img_path is not a valid file or directory path")
 
     if not coco_path.is_file() or coco_path.suffix != ".json":
         raise ValueError("coco_path is no a valid json file")
