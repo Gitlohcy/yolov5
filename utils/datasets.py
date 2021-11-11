@@ -37,23 +37,23 @@ from utils.torch_utils import torch_distributed_zero_first
 from paste_product.paste_weighted_object import create_paste_product
 
 
-def create_train_paster():
+# def create_train_paster():
 
-    ROOT = Path.home() / 'yolov5'
+#     ROOT = Path.home() / 'yolov5'
 
-    paste_data_yaml = ROOT/'paste_product'/'train_data.yaml'
-    paste_hyp_yaml = ROOT/'paste_product'/'train_hyp.yaml'
-    paste_train = create_paste_product(paste_data_yaml, paste_hyp_yaml, cache=None)
+#     paste_data_yaml = ROOT/'paste_product'/'train_data.yaml'
+#     paste_hyp_yaml = ROOT/'paste_product'/'train_hyp.yaml'
+#     paste_train = create_paste_product(paste_data_yaml, paste_hyp_yaml, cache=None)
 
-    corrupted_imgs = ['h45__wangwang_coco_orange/0000028.jpg',
-                    'h45__wangwang_coco_orange/0000029.jpg',
-                    'h45__wangwang_coco_orange/0000030.jpg']
+#     corrupted_imgs = ['h45__wangwang_coco_orange/0000028.jpg',
+#                     'h45__wangwang_coco_orange/0000029.jpg',
+#                     'h45__wangwang_coco_orange/0000030.jpg']
 
 
-    # paste_train = create_paste_instance('train_data.yaml', 'train_hyp.yaml', cache=None)
-    paste_train.filter_front_img(corrupted_imgs)
+#     # paste_train = create_paste_instance('train_data.yaml', 'train_hyp.yaml', cache=None)
+#     paste_train.filter_front_img(corrupted_imgs)
 
-    return paste_train
+#     return paste_train
 
 
 # Parameters
@@ -409,8 +409,8 @@ class LoadImagesAndLabels(Dataset):  # for training/testing
         self.albumentations = Albumentations() if augment else None
 
 
-        if self.augment:
-            self.paster = create_train_paster()
+        # if self.augment:
+        #     self.paster = create_train_paster()
             # self.paster = None
 
         try:

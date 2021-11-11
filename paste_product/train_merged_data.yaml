@@ -1,0 +1,3 @@
+back_img: /home/cheeyung/yolov5/paste_product/train_bi_img.txt
+front_img: /mnt/disks/lightbox_hand_eccsd-copy
+coco_path: /mnt/disks/lightbox_hand_eccsd-copy/lightbox_n_hand_n_eccsd.json
