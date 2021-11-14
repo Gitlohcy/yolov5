@@ -7,6 +7,7 @@ from imgaug.augmentables.bbs import BoundingBox, BoundingBoxesOnImage
 from imgaug.augmentables.segmaps import SegmentationMapsOnImage
 from imgaug import parameters as iap
 
+# img in this file is always expected as np.ndarray
 
 def img_info(img, title=None):
     if title:
@@ -18,7 +19,15 @@ def img_info(img, title=None):
     print(f"img.dtype:  {img.dtype}")
     print(f"np.unique(img):  {np.unique(img)}")
 
-# img in this file is always expected as np.ndarray
+
+def read_color_img(img_path):
+    img = imread(img_path)
+    if img.ndim != 3:
+        raise ValueError('Only color img allowed')
+
+    return img
+
+
 def bgr2rgb_(img):
     return img[:, :, ::-1].transpose(2, 0, 1)
 
