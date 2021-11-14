@@ -57,6 +57,16 @@ def show_bb(img, bbox, size=3):
     imshow(draw_bb(img, bbox, size))
 
 
+def bbox_from_mask(bool_mask):
+    mask_y, mask_x = np.array(np.where(bool_mask))
+    x1 = np.min(mask_x)
+    y1 = np.min(mask_y)
+    x2 = np.max(mask_x)
+    y2 = np.max(mask_y)
+
+    return [x1, y1, x2, y2]
+
+
 # --segmentatinon mask--
 def get_segmap(img, bool_mask):
     return SegmentationMapsOnImage(bool_mask, shape=img.shape)
