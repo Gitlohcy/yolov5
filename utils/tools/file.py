@@ -1,6 +1,6 @@
 
 from .general import *
-from bbox import xywh2xyxy, xyxy2xywh
+from .bbox import xywh2xyxy, xyxy2xywh
 import uuid
 
 import imageio
@@ -9,6 +9,7 @@ from imgaug.augmentables.bbs import BoundingBox, BoundingBoxesOnImage
 from imgaug.augmentables.segmaps import SegmentationMapsOnImage
 import imgaug.augmenters as iaa
 import yaml
+
 
 #read files
 def yoloLabel_lines_2_list(img, yolo_lines):
