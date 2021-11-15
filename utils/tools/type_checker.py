@@ -15,7 +15,9 @@ def is_array(x, warn=False):
 
 # --- image ---
 def is_color_img(img, warn=False):
-    is_array(img)
+    if not is_array(img, warn):
+        return False
+
     if not (img.ndim == 3 and img.shape[-1] == 3):
         if warn:
             raise ValueError("Color Image has to be in shape of (h, w, 3)")
@@ -48,13 +50,14 @@ is_mask = is_grey_img
 
 
 def is_bool_mask(mask, warn=False):
-    is_mask(mask)
-    if mask.dtype != bool:
+    if is_mask(mask) and mask.dtype == bool:
+        return True
+
+    else:
         if warn:
             raise TypeError("dtype in mask must be boolean")
-        else:
-            return False
-    return True
+        
+    return False
 
 
 def is_segmap(segmap, warn=False):
