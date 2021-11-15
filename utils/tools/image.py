@@ -61,8 +61,8 @@ def bbox_from_mask(bool_mask):
     mask_y, mask_x = np.array(np.where(bool_mask))
     x1 = np.min(mask_x)
     y1 = np.min(mask_y)
-    x2 = np.max(mask_x)
-    y2 = np.max(mask_y)
+    x2 = np.max(mask_x) + 1
+    y2 = np.max(mask_y) + 1
 
     return [x1, y1, x2, y2]
 
