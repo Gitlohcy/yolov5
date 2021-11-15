@@ -48,13 +48,14 @@ is_mask = is_grey_img
 
 
 def is_bool_mask(mask, warn=False):
-    is_mask(mask)
-    if mask.dtype != bool:
+    if is_mask(mask) and mask.dtype == bool:
+        return True
+
+    else:
         if warn:
             raise TypeError("dtype in mask must be boolean")
-        else:
-            return False
-    return True
+        
+    return False
 
 
 def is_segmap(segmap, warn=False):
