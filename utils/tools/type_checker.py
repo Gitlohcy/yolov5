@@ -15,7 +15,9 @@ def is_array(x, warn=False):
 
 # --- image ---
 def is_color_img(img, warn=False):
-    is_array(img)
+    if not is_array(img, warn):
+        return False
+
     if not (img.ndim == 3 and img.shape[-1] == 3):
         if warn:
             raise ValueError("Color Image has to be in shape of (h, w, 3)")
