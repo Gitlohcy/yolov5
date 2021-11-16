@@ -169,6 +169,8 @@ class LoadCocoImage(Coco2Df):
         return file_names, imgs, masks, cls_ids
 
 class LoadWeightedCoCoImage(LoadCocoImage):
+    WEIGHT_SUFFIX = '--weight'
+
     def __init__(self, coco_path, img_root_dir=None):
         super().__init__(coco_path, img_root_dir=img_root_dir)
         self.has_sample_weight = False
@@ -176,13 +178,12 @@ class LoadWeightedCoCoImage(LoadCocoImage):
 
     def set_weighted_img_df(self):
         self.weighted_img_df = self.coco_df['images'].copy()
-    
-    def set_sample_weight(self):
-        def merge_weight(row):
-            return row['angles_weight'] * row['cat_weight']
 
-        self.weighted_img_df['sample_weight'] = self.weighted_img_df.apply(merge_weight,
-                                                                axis=1)
+    def set_sample_weight(self):
+        '''merge weight based on cols with WEIGHT_SUFFIX as suffix '''
+        weight_cols = [c for c in self.weighted_img_df.columns if c.endswith(self.WEIGHT_SUFFIX)]
+        for c in weight_cols:
+            self.weighted_img_df['sample_weight'] *= self.weighted_img_df[c]
         self.has_sample_weight = True
 
     def get_batch_img_ids(self, n, by="image"):
