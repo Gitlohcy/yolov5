@@ -167,3 +167,34 @@ class LoadCocoImage(Coco2Df):
             verify_batch_items(img_ids, batch_item)
 
         return file_names, imgs, masks, cls_ids
+
+class LoadWeightedCoCoImage(LoadCocoImage):
+    def __init__(self, coco_path, img_root_dir=None):
+        super().__init__(coco_path, img_root_dir=img_root_dir)
+        self.has_sample_weight = False
+        self.set_weighted_img_df()
+
+    def set_weighted_img_df(self):
+        self.weighted_img_df = self.coco_df['images'].copy()
+    
+    def set_sample_weight(self):
+        def merge_weight(row):
+            return row['angles_weight'] * row['cat_weight']
+
+        self.weighted_img_df['sample_weight'] = self.weighted_img_df.apply(merge_weight,
+                                                                axis=1)
+        self.has_sample_weight = True
+
+    def get_batch_img_ids(self, n, by="image"):
+        options = ["ann", "image"]
+
+        if by == "ann":
+            return self.anns_df["image_id"].sample(n)
+        elif by == "image":
+            if self.has_sample_weight:
+                return self.weighted_img_df.sample(
+                    n, weights='sample_weight')['id']
+            else:
+                return self.coco_df["images"]["id"].sample(n)
+        else:
+            raise ValueError(f"only {options} allowed")
