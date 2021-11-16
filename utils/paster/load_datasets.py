@@ -116,6 +116,23 @@ class LoadProduct(LoadWeightedCoCoImage):
     def __init__(self, coco_path, img_root_dir=None):
         super().__init__(coco_path, img_root_dir=img_root_dir)
 
+
+        #example flow
+        # lb_coco.filter_front_img(corrupted_imgs)
+        # lb_coco.set_weighted_img_df()
+        # lb_coco.set_angle_weights({
+        #             't45': 1,
+        #             'tb45': 1,
+        #             't90': 0,
+        #             'tb90': 0,
+        #             'h45': 1,
+        #             'hb45': 1,
+        #             'not_found': 1
+        #         })
+        # lb_coco.plot_category_sample(3, 3000, title='before set cat weight')
+        # lb_coco.set_cat_weights(sigma=1)
+        # lb_coco.set_sample_weight()
+
     def set_angle_weights(self, angle_weights: Dict):
         def find_angle(fname):
             angle_str = re.findall(r'(\w+)(?:__)', fname)
@@ -137,7 +154,7 @@ class LoadProduct(LoadWeightedCoCoImage):
         #     'not_found': 1
         # }
 
-        self.weighted_img_df['angles_weight'] = self.weighted_img_df[
+        self.weighted_img_df['angles'+self.WEIGHT_SUFFIX] = self.weighted_img_df[
             'angles'].apply(lambda x: map_weight_dict(x, angle_weights))
 
     def set_cat_weights(self, sigma=2, cat_ids:List = None, excluded_cat_id_weight: dict= None, show_sample=True):
@@ -173,7 +190,7 @@ class LoadProduct(LoadWeightedCoCoImage):
         
         plt_bar_dist(cat_weight, 'cat weight')
 
-        self.weighted_img_df['cat_weight'] = cat_and_img_df['category_id'].apply(
+        self.weighted_img_df['cat'+self.WEIGHT_SUFFIX] = cat_and_img_df['category_id'].apply(
             lambda x: map_weight_dict(x, cat_weight))
 
         self.weighted_img_df['category_id'] = cat_and_img_df['category_id']

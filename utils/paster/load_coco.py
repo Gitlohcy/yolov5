@@ -78,6 +78,7 @@ class LoadCocoImage(Coco2Df):
         img_is_chosen = fname_is_exist & id_is_match
         self.coco_df["images"] = self.coco_df["images"][img_is_chosen]
         self.coco_df["images"].reset_index(inplace=True, drop=True)
+        self.img_df = self.coco_df["images"]
 
     def get_mask_by_idx(self, idx):
         return self.anns_df.iloc[idx]["mask"]
