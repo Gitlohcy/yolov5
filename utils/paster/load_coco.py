@@ -181,6 +181,7 @@ class LoadWeightedCoCoImage(LoadCocoImage):
 
     def set_sample_weight(self):
         '''merge weight based on cols with WEIGHT_SUFFIX as suffix '''
+        self.weighted_img_df['sample_weight'] = 1
         weight_cols = [c for c in self.weighted_img_df.columns if c.endswith(self.WEIGHT_SUFFIX)]
         for c in weight_cols:
             self.weighted_img_df['sample_weight'] *= self.weighted_img_df[c]
