@@ -10,6 +10,16 @@ from torch import is_tensor
 from utils.yolo_utils.type_checker import is_color_img
 from utils.yolo_utils.bbox_util import convert_labels
 
+
+def read_img(img_path):
+    try:
+        img = imageio.imread(img_path)
+    except ValueError as e:
+        print(f"file <{img_path}> cant be read")
+        raise e
+    
+    return img
+
 class PasteProduct:
 
     img_file_type = [".jpg", ".png", ".jpeg"]
@@ -18,23 +28,31 @@ class PasteProduct:
         self,
         hyp_dict,
         coco_path,
-        back_img_path=None,
-        front_img_path=None,
-        cls_names: List[str] = None,
+        img_root_dir=None,
     ):
-        self.front_imgs = {}
+        '''
+        Parameters:
+        -----------
+        coco_path: str | Path
+            path to coco format json file
+        img_root_dir: str | Path (optional)
+            path to root directory containing all the image files. If not provided, 
+            it will set to the same directory with the coco json file
+        '''
 
-        if back_img_path:
-            self.set_back_fnames(back_img_path)
-        if front_img_path:
-            self.set_front_fnames(front_img_path)
-
+        
         self.set_coco(coco_path)
         self.set_coco_df()
-        self.set_mask(cls_names)
+        self.img_root_dir = img_root_dir if img_root_dir else self.coco_path.parent
+        # self.set_mask(cls_names)
+        self.set_front_fnames(self.img_root_dir)
+        self.filter_front_img([]) # start filter for first time to remove file not found in self.front_fnames
         self.set_hyp_dict(hyp_dict)
         self.reset_augs()
         self.reset_data_dist()
+
+        if self.img_root_dir.is_dir():
+            self.set_front_fnames(self.img_root_dir)
 
     def set_back_fnames(self, back_img_path):
         self.back_img_path = Path(back_img_path)
@@ -43,34 +61,12 @@ class PasteProduct:
             fu.img_list_from(self.back_img_path, self.img_file_type)
         )
 
-    def set_front_fnames(self, front_img_path):
-        self.front_img_path = Path(front_img_path)
-        print("reading front_img paths...")
+    def set_front_fnames(self, img_root_dir):
         self.front_fnames = [
-            f"{p.parent.name}/{p.name}"
-            for p in fu.img_list_from(self.front_img_path, self.img_file_type)
+            fname for fname in self.coco_df['images']['file_name']
+            if (img_root_dir / fname).is_file()
         ]
-
-    def set_mask(self, cls_names: List[str] = None):
-
-        catIds = (
-            self.coco.getCatIds(catNms=cls_names)
-            if cls_names
-            else self.coco.getCatIds()
-        )
-        annIds = self.coco.getAnnIds(catIds=catIds, iscrowd=None)
-        self.anns = self.coco.loadAnns(annIds)
-        self.anns_df = pd.DataFrame(self.anns)
-
-        print("Converting polygon points to mask...")
-        self.anns_df["mask"] = [self.coco.annToMask(ann) for ann in tqdm(self.anns)]
-
-        if not self.anns_df["image_id"].is_unique:
-            raise ValueError("All image_id must be unique")
-        is_same_id = (self.anns_df.index.values == self.anns_df["image_id"]).all()
-        self.get_mask = (
-            self.get_mask_by_idx if is_same_id else self.get_mask_by_image_id
-        )
+        
 
     def set_coco(self, coco_path):
         self.coco_path = Path(coco_path)
@@ -84,9 +80,10 @@ class PasteProduct:
         coco_json = boxx.loadjson(self.coco_path)
         boxx.tree(coco_json, deep=1)
         self.coco_df = {}
-        self.coco_df["images"] = pd.DataFrame(coco_json["images"])
-        self.coco_df["annotations"] = pd.DataFrame(coco_json["annotations"])
-        self.coco_df["categories"] = pd.DataFrame(coco_json["categories"])
+        self.coco_df["images"] = pd.DataFrame.from_records(self.coco.imgs).T
+        self.coco_df["annotations"] = pd.DataFrame.from_records(self.coco.anns).T
+        self.coco_df["categories"] = pd.DataFrame(self.coco.cats).T
+        self.anns_df = self.coco_df["annotations"]
 
     def set_hyp_dict(self, hyp_dict):
         ## assign tuple for range between (min, max) in imgaug library
@@ -183,12 +180,19 @@ class PasteProduct:
             )
         )  # ensure samples is big enough
 
+    def get_anns_by_img_ids(self, img_ids: List[int]):
+        '''img_id: only list of int accepted, cant be array'''
+        img_ids = np.array(img_ids).astype('int')
+        ann_ids = self.coco.getAnnIds(imgIds=list(img_ids))
+        return self.coco.loadAnns(ann_ids)
+
     def get_mask_by_idx(self, idx):
         return self.anns_df.iloc[idx]["mask"]
 
     def get_mask_by_image_id(self, img_id):
-        is_id = self.anns_df["image_id"] == img_id
-        return self.anns_df[is_id]["mask"].values[0]
+        ann = self.coco.loadAnns(ids=[int(img_id)])[0]
+        return self.coco.annToMask(ann)
+
 
     def get_img_fname(self, img_id):
         is_id = self.coco_df["images"]["id"] == img_id
@@ -213,35 +217,60 @@ class PasteProduct:
             raise ValueError(f"only {options} allowed")
 
     def next_batch(self, n):
-        def check_len(list_, len_ids):
-            if not len(list_) == len_ids:
-                raise ValueError("Length of Value does not match length of img_ids")
+        '''the annotation receord should be find by `get_batch_img_ids` as all the filter logic
+         will be done in the image_df
+        '''
+        # check len with img_ids batch
+        def verify_batch_items(img_ids, batch_item):
+            if len(img_ids) != len(batch_item):
+                for img_id, batch_item in zip(img_ids, batch_item):
+                    print(f"img_id:  {img_id}")
+                    print(f"type batch_item: {type(batch_item)}")
+                raise ValueError("Length of item in next batch does not match length of img_ids")
+            
 
-        cls_ids, imgs, fnames, masks = [], [], [], []
+        file_names, imgs, masks, cls_ids = [], [], [], []
+
+        # batch should be based on img_ids, as all the filter logic will done on image_df
         img_ids = self.get_batch_img_ids(n, by="image")
-        for id in img_ids:
-            fname = self.get_img_fname(id)
-            if fname is None:
-                print(f"file <{fname}> not found skip requested image")
+        anns = self.get_anns_by_img_ids(img_ids)
+
+        
+
+        for ann in anns:
+            img_id = ann['image_id']
+            img_record = self.coco.imgs.get(img_id, None)
+            if img_record:
+                fname = img_record['file_name']
+                fpath = self.img_root_dir/fname
+                if not fpath.is_file():
+                    print(f"file <{fname}> not found skip requested image")
+                    continue
+                
+                mask = self.coco.annToMask(ann)
+                if mask is None:
+                    print(f"segmentation not found for ann_id: <{ann['id']}>")
+                    continue
+                
+                masks.append(mask)
+                file_names.append(fname)
+                imgs.append(read_img(fpath))
+                cls_ids.append(ann['category_id'])
+            else:
+                print(f'image_id: <{img_id}>not found')
                 continue
-            fnames.append(fname)
-            masks.append(self.get_mask_by_image_id(id))
-            cls_ids.append(self.get_catId_by_image_id(id))
 
-            img = self.front_imgs.get(id, None)  # is cached
-            imgs.append(
-                img if img is not None else imageio.imread(self.front_img_path / fname)
-            )
 
-        [check_len(l, len(img_ids)) for l in [fnames, imgs, masks, cls_ids]]
+        for batch_item in [file_names, imgs, masks, cls_ids]:
+            verify_batch_items(img_ids, batch_item)
 
-        return fnames, imgs, masks, cls_ids
+        return file_names, imgs, masks, cls_ids
 
     def show_next_batch(self, n, show_mask=True):
         def draw_mask(img, mask):
             return iu.draw_mask(img, iu.get_segmap(img, mask))
 
-        fnames, imgs, masks, cls_ids = self.next_batch(6)
+        fnames, imgs, masks, cls_ids = self.next_batch(n)
         imgs_to_show = (
             [draw_mask(img, mask) for img, mask, in zip(imgs, masks)]
             if show_mask
@@ -269,14 +298,15 @@ class PasteProduct:
         id_is_match = self.coco_df["images"]["id"].isin(self.anns_df["image_id"])
         img_is_chosen = fname_is_exist & id_is_match
         self.coco_df["images"] = self.coco_df["images"][img_is_chosen]
+        self.coco_df["images"].reset_index(inplace=True, drop=True)
 
     def cache_imgs(self, which):
         if which == "back":
-            self.back_imgs = {p.name: imageio.imread(p) for p in tqdm(self.back_fnames)}
+            self.back_imgs = {p.name: read_img(p) for p in tqdm(self.back_fnames)}
 
         elif which == "front":
             # coco
-            # self.back_imgs = {p.name: imageio.imread(p) for p in tqdm(self.back_fnames)}
+            # self.back_imgs = {p.name: read_img(p) for p in tqdm(self.back_fnames)}
             tqdm.pandas()
             fname_is_exist = self.coco_df["images"]["file_name"].isin(self.front_fnames)
             img_is_chosen = self.coco_df["images"][fname_is_exist]["id"].isin(
@@ -286,7 +316,7 @@ class PasteProduct:
             img_df = self.coco_df["images"]
             self.front_imgs = pd.Series(
                 img_df["file_name"][img_is_chosen].progress_apply(
-                    lambda fname: imageio.imread(self.front_img_path / fname)
+                    lambda fname: read_img(self.front_img_path / fname)
                 ),
                 index=img_df["id"][img_is_chosen],
             ).to_dict()
@@ -412,6 +442,7 @@ class PasteProduct:
 
         for img, bbox in self.gen_back_img(n):
             fu.write_img_and_bboxes(img, bbox, img_dest, lbl_dest)
+
 
 
 class PasteOnLabeledImage(PasteProduct):

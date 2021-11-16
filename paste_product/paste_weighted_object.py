@@ -8,6 +8,7 @@ if str(ROOT) not in sys.path:
 from typing import List
 from utils.paste_product import PasteOnLabeledImage
 from utils.paste_product import create_paste_instance
+from utils.yolo_utils.general import flat
 import utils.yolo_utils.file_util as fu
 import utils.yolo_utils.plot_util as pu
 import re
@@ -175,24 +176,33 @@ def cat_and_angle_weight(cat_and_img_df, img_df_with_angle_weight):
 class PasteWeightedProduct(PasteOnLabeledImage):
 
     def __init__(self,
-                 hyp_dict,
-                 coco_path,
-                 back_img_path=None,
-                 front_img_path=None,
-                 cls_names: List[str] = None):
-        super().__init__(hyp_dict, coco_path, back_img_path, front_img_path,
-                         cls_names)
+                 *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.has_sample_weight = False
+         #---to delete---
+        self.set_weighted_img_df()
+        # self.filter_front_img(corrupted_imgs)
+        # self.set_angle_weights()
+        # self.plot_weight_sample_value_counts(20000, 3, self.weighted_img_df, 'category_id' title='before set cat weight')
+        # self.set_cat_weights(cat_ids=list(range(13)), excluded_cat_id_weight={-1: 0.5})
+        # self.plot_category_sample(title='after set cat weight')
+        # self.set_sample_weight()
 
-        self.set_angle_weights()
-        self.set_img_cat_angle_df()
+    def set_weighted_img_df(self):
+        self.weighted_img_df = self.coco_df['images'].copy()
+        # self.set_angle_weights()
+        # self.set_cat_weights()
 
     def set_angle_weights(self):
         def find_angle(fname):
-            return re.findall(r'(\w+)(?:__)', fname)[0]
+            angle_str = re.findall(r'(\w+)(?:__)', fname)
+            if len(angle_str):
+                return angle_str[0]
+            return 'not_found'
 
-        self.coco_df['images']['angles'] = self.coco_df['images'][
+        self.weighted_img_df['angles'] = self.weighted_img_df[
             'file_name'].apply(find_angle)
-        print(' angles list:', self.coco_df['images']['angles'].unique())
+        print(' angles list:', self.weighted_img_df['angles'].unique())
 
         angle_weights = {
             't45': 1,
@@ -200,14 +210,64 @@ class PasteWeightedProduct(PasteOnLabeledImage):
             't90': 0,
             'tb90': 0,
             'h45': 1,
-            'hb45': 1
+            'hb45': 1,
+            'not_found': 1
         }
 
-        self.coco_df['images']['angles_weight'] = self.coco_df['images'][
+        self.weighted_img_df['angles_weight'] = self.weighted_img_df[
             'angles'].apply(lambda x: map_weight_dict(x, angle_weights))
 
+    def set_cat_weights(self, cat_ids:List = None, excluded_cat_id_weight: dict= None, show_sample=True):
+        '''
+        set the category_ids weight with class balancing, the excluded class weight can be explicitly map with dictionary `excluded_cat_id_weight`
+        Args:
+            cat_ids: List[int] (optional)
+                the list of category id to be included for class balancing, if not pass, all class id will be chosen by default
+            excluded_cat_id_weight : dict[int, int] (optional)
+                Eg: {-1: 2, 14: 1}
+        '''
+
+
+        cat_and_img_df = pd.merge(self.coco_df['images'], self.coco_df['annotations'], left_on='id',
+                    right_on='image_id')[['category_id', 'image_id']]
+
+        if cat_ids:
+            if not excluded_cat_id_weight:
+                raise ValueError('`excluded_cat_id_weight` must be set if the `cat_ids` is provided')
+            is_cat = cat_and_img_df['category_id'].isin(cat_ids)
+            cat_dist = cat_and_img_df[is_cat]['category_id'].value_counts().sort_index()
+        else:
+            cat_dist = cat_and_img_df['category_id'].value_counts().sort_index()
+
+
+        cat_weight = balance_weight(cat_dist, sigma=2)
+        if excluded_cat_id_weight:
+            for k,v in excluded_cat_id_weight.items():
+                if not (isinstance(v, int) or isinstance(v, float)):
+                    raise TypeError('weight bust be number')
+            cat_weight = {**cat_weight, **excluded_cat_id_weight}
+
+        
+        plt_bar_dist(cat_weight, 'cat weight')
+
+        self.weighted_img_df['cat_weight'] = cat_and_img_df['category_id'].apply(
+            lambda x: map_weight_dict(x, cat_weight))
+
+        self.weighted_img_df['category_id'] = cat_and_img_df['category_id']
+
+    # def set_noise_obj_weights(self):
+    def set_sample_weight(self):
+        def merge_weight(row):
+            return row['angles_weight'] * row['cat_weight']
+
+        self.weighted_img_df['sample_weight'] = self.weighted_img_df.apply(merge_weight,
+                                                                axis=1)
+
+        self.has_sample_weight = True
+
+
     def set_img_cat_angle_df(self):
-        cat_and_img_df = cat_and_img_ids(self.coco_df['images'],
+        cat_and_img_df = cat_and_img_ids(self.weighted_img_df,
                                          self.coco_df['annotations'])
         cat_dist = values_count(cat_and_img_df, field='category_id')
         cat_weight = balance_weight(cat_dist, sigma=2)
@@ -218,42 +278,37 @@ class PasteWeightedProduct(PasteOnLabeledImage):
         self.img_cat_angle_df = cat_and_angle_weight(cat_and_img_df,
                                                      self.coco_df['images'])
 
-    def get_batch_img_ids(self, n, by="ann"):
+    def get_batch_img_ids(self, n, by="image"):
         options = ["ann", "image"]
 
         if by == "ann":
             return self.anns_df["image_id"].sample(n)
         elif by == "image":
-            return self.img_cat_angle_df.sample(
-                n, weights='sample_weight')['image_id']
+            if self.has_sample_weight:
+                return self.weighted_img_df.sample(
+                    n, weights='sample_weight')['id']
+            else:
+                return self.coco_df["images"]["id"].sample(n)
         else:
             raise ValueError(f"only {options} allowed")
 
     def plot_weight_sample_value_counts(self):
         plt_bar_dist(weighted_sample_value_counts(20000, 5,
-                                                  self.img_cat_angle_df,
+                                                  self.weighted_img_df,
                                                   'angles', 'sample_weight'),
                      title='weigthed angles sample')
 
         plt_bar_dist(weighted_sample_value_counts(20000, 5,
-                                                  self.img_cat_angle_df,
+                                                  self.weighted_img_df,
                                                   'category_id',
                                                   'sample_weight'),
                      title='weigthed categories sample')
 
-    # def paste_on_labeled_img(self, back_img, labels):
-    #     '''paste the segmented front_img into back_img with existing labeled bounding boxes
-    #     labels should be in [class_id, x1, y1, x2, y2] format
-
-    #     back_img: np.ndarray
-    #         background img to be pasted with front_img. 
-    #          only color img (H x W x 3)is allowed, this issue is supposed to be fixed in future.
-
-    #     labels: np.ndarray | torch.tensor
-    #         labels should be in [class_id, x1, y1, x2, y2] format with the shape of N x 5
-    #     '''
-
-    #     back_img, labels = self.paste_front_imgs(self, back_img, num2gen=1)
+    def plot_category_sample(self, bs:int = 4, loop_n:int = 1000, title=None):
+        batch_img_ids = flat([self.get_batch_img_ids(bs, by='image') for i in range(loop_n)])
+        test_anns = self.get_anns_by_img_ids(batch_img_ids)
+        cat_ids = pd.DataFrame(test_anns)['category_id']
+        plt_bar_dist(cat_ids.value_counts().sort_index(), title)
 
 
 def create_paste_product(paste_data_yaml, paste_hyp_yaml, cache="front"):
@@ -271,7 +326,7 @@ def create_paste_product(paste_data_yaml, paste_hyp_yaml, cache="front"):
     coco_path = Path(paste_data_dict["coco_path"])
 
     if not (front_img_path.is_file() or front_img_path.is_dir()):
-        raise ValueError("front_img_path is no a valid file or directory path")
+        raise ValueError("front_img_path is not a valid file or directory path")
 
     if not coco_path.is_file() or coco_path.suffix != ".json":
         raise ValueError("coco_path is no a valid json file")
@@ -279,8 +334,7 @@ def create_paste_product(paste_data_yaml, paste_hyp_yaml, cache="front"):
     paste_p = PasteWeightedProduct(
         paste_hyp_dict,
         coco_path,
-        front_img_path=front_img_path,
-        back_img_path=back_img_path,
+        img_root_dir=front_img_path
     )
     if cache in ["front", "back"]:
         paste_p.cache_imgs(cache)
