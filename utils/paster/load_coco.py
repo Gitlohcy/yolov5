@@ -30,7 +30,7 @@ class Coco2Df:
         self.cat_df = self.coco_df["categories"] = pd.DataFrame(coco_json["categories"])
 
 class LoadCocoImage(Coco2Df):
-    def __init__(self, coco_path, img_root_dir):
+    def __init__(self, coco_path, img_root_dir=None):
         '''
         Parameters:
         -----------
@@ -83,8 +83,8 @@ class LoadCocoImage(Coco2Df):
         return self.anns_df.iloc[idx]["mask"]
 
     def get_mask_by_image_id(self, img_id):
-        is_id = self.anns_df["image_id"] == img_id
-        return self.anns_df[is_id]["mask"].values[0]
+        ann = self.coco.loadAnns(ids=[int(img_id)])[0]
+        return self.coco.annToMask(ann)
 
     def get_img_fname(self, img_id):
         is_id = self.coco_df["images"]["id"] == img_id
