@@ -1,5 +1,5 @@
 from .general import *
-from .type_checker import is_bool_mask
+from .type_checker import is_bool_mask, is_2d_img, is_color_img, is_grey_img
 
 from imageio import imread
 from imgaug import imshow
@@ -66,6 +66,15 @@ def bbox_from_mask(bool_mask):
 
     return [x1, y1, x2, y2]
 
+def img_height_width(img):
+    is_2d_img(img, warn=True)
+
+    if is_color_img(img):
+        h, w, _ = img.shape
+    elif is_grey_img(img):
+        h, w = img.shape
+
+    return h, w
 
 # --segmentatinon mask--
 def get_segmap(img, bool_mask):
