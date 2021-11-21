@@ -102,6 +102,26 @@ def show_mask(img, mask):
     imshow(draw_mask(img, mask))
 
 
+def get_mask_indices(mask):
+    i, j = np.where(mask)
+    indices = tuple(np.meshgrid(np.arange(min(i), max(i) + 1),
+                        np.arange(min(j), max(j) + 1),
+                        indexing='ij'))
+    return indices
+
+def crop_bbox_area_mask(mask, img=None):
+
+    mask_indices = get_mask_indices(mask)
+    if img is not None:
+        ih, iw = img_height_width(img)
+        mh, mw = img_height_width(mask)
+        if ih == mh and iw == mw:
+            return img[mask_indices], mask[mask_indices]
+        else:
+            raise ValueError(f'Width or Height or Image: {img.shape}, do not match with mask: {mask.shape}')
+
+    return mask[mask_indices]
+
 # -- distribution --
 def stochastic_params(a_min=0.3, a_max=0.7, dist="uniform"):
     options = ["uniform", "normal"]
