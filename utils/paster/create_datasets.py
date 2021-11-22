@@ -15,7 +15,13 @@ class LoadProductWithNoise:
         self.load_lightbox(front_img_dpath/'lightbox_china_train'/'clean_coco.json', front_img_dpath)
         self.load_hand(front_img_dpath/'cropped_hand_14k'/'clean_coco.json', front_img_dpath)
         self.load_eccsd(front_img_dpath/'eccsd'/'clean_coco.json', front_img_dpath)
-        self.rng = iarandom.RNG(rng_seed)
+
+        if isinstance(rng_seed, int):
+            self.rng = iarandom.RNG(rng_seed)
+        elif isinstance(rng_seed, iarandom.RNG):
+            self.rng = rng_seed
+        else:
+            raise TypeError('Invalid type for rng_seed')
 
         self.choosen_dataset = []
 
@@ -55,6 +61,7 @@ class LoadProductWithNoise:
         segmap = get_segmap(img, mask)
         aug_img, aug_segmap = iaa.Sequential(aug_sequence, seed=rng_seed)(image=img, segmentation_maps=segmap)
         return aug_img, aug_segmap.get_arr()
+
 
     def next_batch_and_transform(self, coco, aug_seq, bs=1) -> MaskedImage:
         fnames, imgs, masks, cls_ids = coco.next_batch(bs)
