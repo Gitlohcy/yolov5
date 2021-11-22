@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from utils.tools.general import Path, List
 from utils.tools.image import read_color_img
-
+from utils.tools.datasets import MaskedImage
 
 from pycocotools.coco import COCO
 import boxx
@@ -115,7 +115,7 @@ class LoadCocoImage(Coco2Df):
         else:
             raise ValueError(f"only {options} allowed")
 
-    def next_batch(self, n):
+    def next_batch(self, n, create_obj=False):
         '''the annotation receord should be find by `get_batch_img_ids` as all the filter logic
          will be done in the image_df
         Return:
@@ -167,7 +167,11 @@ class LoadCocoImage(Coco2Df):
         for batch_item in [file_names, imgs, masks, cls_ids]:
             verify_batch_items(img_ids, batch_item)
 
-        return file_names, imgs, masks, cls_ids
+        if create_obj:
+            masked_imgs = [MaskedImage(img, mask, cls_id) for img, mask, cls_id in zip(imgs, masks, cls_ids)]
+            return masked_imgs
+        else:
+            return file_names, imgs, masks, cls_ids
 
 class LoadWeightedCoCoImage(LoadCocoImage):
     WEIGHT_SUFFIX = '--weight'
