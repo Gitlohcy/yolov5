@@ -101,7 +101,56 @@ def balance_weight(values_count: pd.Series, sigma=1):
     return dict(zip(values_count.index, 
                 normalize(inverse_deviation) + sigma))
 
-class LoadProduct(LoadWeightedCoCoImage):
+class LoadWeightedCategories(LoadWeightedCoCoImage):
+    def __init__(self, coco_path, img_root_dir=None):
+        super().__init__(coco_path, img_root_dir=img_root_dir)
+
+    def set_cat_weights(self, sigma=2, cat_ids:List = None, excluded_cat_id_weight: dict= None, plot=False):
+            '''
+            set the category_ids weight with class balancing, the excluded class weight can be explicitly map with dictionary `excluded_cat_id_weight`
+            Args:
+                cat_ids: List[int] (optional)
+                    the list of category id to be included for class balancing, if not pass, all class id will be chosen by default
+                excluded_cat_id_weight : dict[int, int] (optional)
+                    Eg: {-1: 2, 14: 1}
+            '''
+
+
+            cat_and_img_df = pd.merge(self.coco_df['images'], self.coco_df['annotations'], left_on='id',
+                        right_on='image_id')[['category_id', 'image_id']]
+
+            if cat_ids:
+                if not excluded_cat_id_weight:
+                    raise ValueError('`excluded_cat_id_weight` must be set if the `cat_ids` is provided')
+                is_cat = cat_and_img_df['category_id'].isin(cat_ids)
+                cat_dist = cat_and_img_df[is_cat]['category_id'].value_counts().sort_index()
+            else:
+                cat_dist = cat_and_img_df['category_id'].value_counts().sort_index()
+
+
+            cat_weight = balance_weight(cat_dist, sigma=sigma)
+            if excluded_cat_id_weight:
+                for k,v in excluded_cat_id_weight.items():
+                    if not (isinstance(v, int) or isinstance(v, float)):
+                        raise TypeError('weight bust be number')
+                cat_weight = {**cat_weight, **excluded_cat_id_weight}
+
+            if plot:
+                plt_bar_dist(cat_weight, 'cat weight')
+
+            self.weighted_img_df['cat'+self.WEIGHT_SUFFIX] = cat_and_img_df['category_id'].apply(
+                lambda x: map_weight_dict(x, cat_weight))
+
+            self.weighted_img_df['category_id'] = cat_and_img_df['category_id']
+
+    def plot_category_sample(self, bs:int = 4, loop_n:int = 1000, title=None):
+
+        batch_img_ids = flat([self.get_batch_img_ids(bs, by='image') for i in range(loop_n)])
+        test_anns = self.get_anns_by_img_ids(batch_img_ids)
+        cat_ids = pd.DataFrame(test_anns)['category_id']
+        plt_bar_dist(cat_ids.value_counts().sort_index(), title)
+
+class LoadProduct(LoadWeightedCategories):
 
     def __init__(self, coco_path, img_root_dir=None):
         super().__init__(coco_path, img_root_dir=img_root_dir)
@@ -147,51 +196,6 @@ class LoadProduct(LoadWeightedCoCoImage):
         self.weighted_img_df['angles'+self.WEIGHT_SUFFIX] = self.weighted_img_df[
             'angles'].apply(lambda x: map_weight_dict(x, angle_weights))
 
-    def set_cat_weights(self, sigma=2, cat_ids:List = None, excluded_cat_id_weight: dict= None, show_sample=True):
-        '''
-        set the category_ids weight with class balancing, the excluded class weight can be explicitly map with dictionary `excluded_cat_id_weight`
-        Args:
-            cat_ids: List[int] (optional)
-                the list of category id to be included for class balancing, if not pass, all class id will be chosen by default
-            excluded_cat_id_weight : dict[int, int] (optional)
-                Eg: {-1: 2, 14: 1}
-        '''
-
-
-        cat_and_img_df = pd.merge(self.coco_df['images'], self.coco_df['annotations'], left_on='id',
-                    right_on='image_id')[['category_id', 'image_id']]
-
-        if cat_ids:
-            if not excluded_cat_id_weight:
-                raise ValueError('`excluded_cat_id_weight` must be set if the `cat_ids` is provided')
-            is_cat = cat_and_img_df['category_id'].isin(cat_ids)
-            cat_dist = cat_and_img_df[is_cat]['category_id'].value_counts().sort_index()
-        else:
-            cat_dist = cat_and_img_df['category_id'].value_counts().sort_index()
-
-
-        cat_weight = balance_weight(cat_dist, sigma=sigma)
-        if excluded_cat_id_weight:
-            for k,v in excluded_cat_id_weight.items():
-                if not (isinstance(v, int) or isinstance(v, float)):
-                    raise TypeError('weight bust be number')
-            cat_weight = {**cat_weight, **excluded_cat_id_weight}
-
-        
-        plt_bar_dist(cat_weight, 'cat weight')
-
-        self.weighted_img_df['cat'+self.WEIGHT_SUFFIX] = cat_and_img_df['category_id'].apply(
-            lambda x: map_weight_dict(x, cat_weight))
-
-        self.weighted_img_df['category_id'] = cat_and_img_df['category_id']
-
-
-    def plot_category_sample(self, bs:int = 4, loop_n:int = 1000, title=None):
-
-        batch_img_ids = flat([self.get_batch_img_ids(bs, by='image') for i in range(loop_n)])
-        test_anns = self.get_anns_by_img_ids(batch_img_ids)
-        cat_ids = pd.DataFrame(test_anns)['category_id']
-        plt_bar_dist(cat_ids.value_counts().sort_index(), title)
 
 
 
