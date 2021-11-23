@@ -23,11 +23,11 @@ class Coco2Df:
         
 
     def set_coco_df(self):
-        coco_json = boxx.loadjson(self.coco_path)
+        # coco_json = boxx.loadjson(self.coco_path)
         self.coco_df = {}
-        self.img_df = self.coco_df["images"] = pd.DataFrame(coco_json["images"])
-        self.anns_df = self.coco_df["annotations"] = pd.DataFrame(coco_json["annotations"])
-        self.cat_df = self.coco_df["categories"] = pd.DataFrame(coco_json["categories"])
+        self.img_df = self.coco_df["images"] = pd.DataFrame(self.coco.imgs).T
+        self.anns_df = self.coco_df["annotations"] = pd.DataFrame(self.coco.anns).T
+        self.cat_df = self.coco_df["categories"] = pd.DataFrame(self.coco.cats).T
 
 class LoadCocoImage(Coco2Df):
     def __init__(self, coco_path, img_root_dir=None):
