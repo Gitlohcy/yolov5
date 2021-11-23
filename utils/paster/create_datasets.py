@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import List
-from .load_datasets import LoadProduct, LoadGeneral, LoadHand
+from .load_datasets import LoadProduct, LoadNoise
 import imgaug.random as iarandom
 import imgaug.augmenters as iaa
 from utils.tools.image import get_segmap
@@ -49,11 +49,11 @@ class LoadProductWithNoise:
 
     
     def load_eccsd(self, json_path, img_root_dir=None):
-        self.eccsd_coco = LoadGeneral(json_path, img_root_dir)
+        self.eccsd_coco = LoadNoise(json_path, img_root_dir)
         self.eccsd_coco.set_sample_weight()
 
     def load_hand(self, json_path, img_root_dir=None):
-        self.hand_coco = LoadHand(json_path, img_root_dir)
+        self.hand_coco = LoadNoise(json_path, img_root_dir)
         self.hand_coco.set_sample_weight()
 
     
@@ -83,18 +83,18 @@ class LoadProductWithNoise:
 
 
         lb_coco_aug = [
+            iaa.Resize((0.6, 0.8)),
             iaa.Rotate((360,360)),
-            iaa.Resize((640,480)),
         ]
         
 
         hand_coco_aug = [
-            iaa.Rotate((360,360)),
+            iaa.Rotate((-90,90)),
             iaa.Resize((640,480)),
         ]
 
         eccsd_coco_aug = [
-            iaa.Rotate((360,360)),
+            iaa.Rotate((-45,45)),
             iaa.Resize((640,480)),
         ]
         
