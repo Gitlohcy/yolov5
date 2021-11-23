@@ -197,7 +197,7 @@ class LoadProduct(LoadWeightedCategories):
         self.weighted_img_df['angles'+self.WEIGHT_SUFFIX] = self.weighted_img_df[
             'angles'].apply(lambda x: map_weight_dict(x, angle_weights))
 
-class LoadNoise(LoadWeightedCoCoImage):
+class LoadNoise(LoadWeightedCategories):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.coco.anns = self.map_anns_to_noise(self.coco.anns)
