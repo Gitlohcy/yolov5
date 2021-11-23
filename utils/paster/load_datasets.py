@@ -4,6 +4,7 @@ import re
 import pandas as pd
 import matplotlib.pyplot as plt
 from utils.tools.general import flat
+from utils.tools.plot import plt_bar_dist
 
 def map_weight_dict(field, weight_dict):
     return weight_dict.get(field, 0)
@@ -76,17 +77,6 @@ def weighted_sample_value_counts(total, bs, df, field, weights_col):
 
     return sample_df.value_counts().sort_index()
 
-
-def plt_bar_dist(dist, title=None):
-    fig, ax = plt.subplots()
-
-    if isinstance(dist, pd.Series):
-        ax.bar(dist.index, dist.values)
-    elif isinstance(dist, dict):
-        ax.bar(dist.keys(), dist.values())
-
-    if title:
-        ax.set_title(title)
 
 def balance_weight(values_count: pd.Series, sigma=1):
     '''balance the img to be chosen by inversing the distribution of categories occurance'''
