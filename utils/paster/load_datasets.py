@@ -198,11 +198,14 @@ class LoadProduct(LoadWeightedCategories):
             'angles'].apply(lambda x: map_weight_dict(x, angle_weights))
 
 class LoadNoise(LoadWeightedCategories):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, coco_path, img_root_dir=None):
+        super().__init__(coco_path, img_root_dir=img_root_dir)
+        # self.set_coco(*args, **kwargs)
         self.coco.anns = self.map_anns_to_noise(self.coco.anns)
         self.coco.cats = self.map_cats_to_noise(self.coco.cats)
         self.set_coco_df()
+        self.set_front_fnames(img_root_dir)
+        self.filter_front_img([])
         self.has_sample_weight = False
         self.set_weighted_img_df()
 
