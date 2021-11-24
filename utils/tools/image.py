@@ -122,6 +122,10 @@ def crop_bbox_area_mask(mask, img=None):
 
     return mask[mask_indices]
 
+def mask_area(bool_mask):
+    is_bool_mask(bool_mask, warn=True)
+    return bool_mask.sum()
+
 # -- distribution --
 def stochastic_params(a_min=0.3, a_max=0.7, dist="uniform"):
     options = ["uniform", "normal"]
