@@ -83,13 +83,14 @@ class LoadProductWithNoise:
 
 
         lb_coco_aug = [
-            iaa.Resize((0.6, 0.8)),
             iaa.Rotate((360,360)),
+            iaa.Resize((0.6, 0.8)),
         ]
         
 
         hand_coco_aug = [
-            iaa.Rotate((-90,90)),
+            # iaa.Rotate((-90,90)),
+            # iaa.Rotate((-45,45)),
             iaa.Resize((640,480)),
         ]
 
