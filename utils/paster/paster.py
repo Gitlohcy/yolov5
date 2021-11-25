@@ -1,7 +1,18 @@
+from collections import defaultdict
 from typing import Tuple
+
+from IPython.core.display import display
+from utils.tools.datasets import MaskedImage
 from utils.tools.type_checker import is_color_img, is_bool_mask
-from utils.tools.image import mask_area
+from utils.tools.image import img_height_width, mask_area
 import numpy as np
+
+# for debugger
+import utils.tools.image as iu
+from utils.tools.general import dash
+import boxx
+import cv2
+import pandas as pd
 
 class PasteMaskedImage:
     def __init__(self, back_img, save_mask=False):
@@ -82,3 +93,187 @@ class PasteMaskedImage:
 
 
 
+class DebugPaster(PasteMaskedImage):
+    def __init__(self, back_img, save_mask=False):
+        super().__init__(back_img, save_mask=save_mask)
+    
+    
+        self.hyp_dict__overlap_thereshold = 0.4
+        self.bbox_to_remove = []
+        self.labels = []
+        self.labels_before_clean = []
+        self.visible_masks = []
+        self.visible_fronts = []
+        self.front_mask_areas = []
+        self.visible_too_lows = []
+        self.init_debug_info()
+
+    # def paste_object(self, front_img, front_mask, coord: Tuple, bbox_from_visible=False, cls_id=None):
+        
+    #     back_img, bbox, visible_front, visible_mask = super().paste_object(front_img, front_mask, coord, bbox_from_visible=bbox_from_visible)
+
+    #     return back_img, bbox, visible_front, visible_mask
+
+    def verify_bbox(self, cls_id, bbox):
+        self.debug_info['is_noise_class'].append(is_noise_class(cls_id))
+        self.debug_info['class before replace'].append(cls_id)
+        self.debug_info['len(bbox)'].append(len(bbox))
+
+
+        if is_noise_class(cls_id) or not len(bbox):
+            self.bbox_to_remove.append(True)
+            self.labels_before_clean.append([cls_id, 0,0,0,0]) #cls_id, xyxy
+        else:
+            self.bbox_to_remove.append(False)
+            self.labels_before_clean.append([cls_id, *bbox])
+
+    def show_area(self):
+        print(f"front_mask area before paste: {self.front_mask_areas}")
+        print(f"original pasted visible mask_area: {[mask_area(m) for m in self.visible_masks]}")
+        print(f"real visible_mask_area after overlapped by paste: {self.visible_mask_areas}")
+
+    def check_is_visible_to_low(self, show_area_debug_info=False):
+        self._verify_save_mask()
+        final_visible_front_masks = self.find_visible_mask_on_back_img()
+        # visible_bboxes = [iu.bbox_from_mask(m.astype('bool')) for m in final_visible_front_masks]
+        self.cal_visible_mask_areas()
+
+        self.init_area_debug_info()
+        for i, mask_area_after_overlapped in enumerate(self.visible_mask_areas):
+            mask_area_before_paste = self.front_mask_areas[i]
+            area_pct_after_paste = remaining_area_pct(mask_area_before_paste, mask_area_after_overlapped) 
+            self.visible_too_lows.append(area_pct_after_paste < self.hyp_dict__overlap_thereshold)
+
+            self.save_area_debug_info(i, mask_area_after_overlapped)
+        if show_area_debug_info:
+            self.display_area_debug_info()
+            
+
+    
+    def remove_bboxes(self, show_debug_info=False):
+
+        self.labels_before_clean = np.array(self.labels_before_clean)
+        bbox_to_remove = np.array(self.bbox_to_remove)
+        visible_too_lows = np.array(self.visible_too_lows)
+
+        bbox_to_remove = (bbox_to_remove | visible_too_lows)
+        self.labels = self.labels_before_clean[~bbox_to_remove]
+
+        if show_debug_info:
+            self.debug_info['labels before clean'] += list(self.labels_before_clean)
+            self.debug_info['labels after clean'] += list(self.labels)
+            self.debug_info['bbox_to_remove'] += list(bbox_to_remove)
+            
+    
+    def print_diff_mask_area(self):
+        print(f"front_mask area before paste: {self.front_mask_areas}")
+        print(f"original pasted visible mask_area: {[mask_area(m) for m in self.visible_masks]}")
+        print(f"real visible_mask_area after overlapped by paste: {self.visible_mask_areas}")
+
+    def init_area_debug_info(self):
+        # self.area_debug_info = {
+        #     'cls_id': [],
+        #     'pct': [],
+        #     'front_mask_areas': [],
+        #     'mask_area_after_overlapped': [],
+        #     'visible_too_lows': []
+        # }
+        self.area_debug_info = defaultdict(list)
+
+    def init_debug_info(self):
+        self.debug_info = defaultdict(list)
+
+    def get_debug_info(self):
+        # return pd.DataFrame(self.debug_info)
+        class_cols = ['class before replace', 'cls_id', 'is_noise_class']
+        lbl_cols = ['len(bbox)', 'labels before clean', 'labels after clean']
+        mask_area_cols = ['front_mask_areas', 'mask_area_after_overlapped', 'pct']
+        bbox_remove_cols = ['visible_too_lows', 'is_noise_class', 'bbox_to_remove']
+        all_cols = [*class_cols, *lbl_cols, *mask_area_cols, *bbox_remove_cols]
+
+        self.debug_info = {**self.debug_info, **self.area_debug_info}
+
+        #orient index to fill NaN for unequal len of list
+        return pd.DataFrame.from_dict(self.debug_info, orient='index').T[all_cols].T
+
+    def show_debug_info(self):
+        display(self.get_debug_info())
+
+
+    def save_area_debug_info(self, i, mask_area_after_overlapped):
+        self.area_debug_info['cls_id'].append(self.labels_before_clean[i][0])
+        self.area_debug_info['pct'].append(remaining_area_pct(self.front_mask_areas[i], mask_area_after_overlapped))
+        self.area_debug_info['front_mask_areas'].append(self.front_mask_areas[i])
+        self.area_debug_info['mask_area_after_overlapped'].append(mask_area_after_overlapped)
+        self.area_debug_info['visible_too_lows'].append(self.visible_too_lows[i])
+
+    def display_area_debug_info(self):
+        display(pd.DataFrame(self.area_debug_info))
+
+    def print_area_debug_info(self, i, mask_area_after_overlapped):
+        print(f"cls_id:  {self.labels_before_clean[i][0]}")
+        print(f'pct {i}: {remaining_area_pct(self.front_mask_areas[i], mask_area_after_overlapped)}')
+        print(f'area {i}: {[self.front_mask_areas[i], mask_area_after_overlapped]}')
+        print(f"visible_too_lows[i]:  {self.visible_too_lows[i]}")
+        dash()
+
+    def batch_pasting_flow(self, n, coco, show_pasted_mask=False, show_debug_info=False, show_area_debug_info=False):
+
+        for i, masked_img in enumerate(coco.next_batch_with_multiple_dataset(n)):
+
+            cropped_img, cropped_mask = masked_img.cropped_img, masked_img.cropped_mask
+
+            bool_mask = (cropped_mask > 0)
+            if not (is_color_img(cropped_img) and is_bool_mask(bool_mask)):
+                raise ValueError('invalid img or mask')
+
+            if not bool_mask.any():
+                raise ValueError('Emtpy Instance in Mask')
+            
+            self.front_mask_areas.append(mask_area(bool_mask))
+
+            point = RandomCoordOnImage(self.back_img).point
+            back_img, bbox, visible_front, visible_mask = self.paste_object(cropped_img, bool_mask, point)
+
+            self.verify_bbox(masked_img.cls_id, bbox)
+            self.visible_masks.append(visible_mask.astype('bool'))
+            self.visible_fronts.append(visible_front)
+
+
+        self.check_is_visible_to_low(show_area_debug_info)
+        if show_area_debug_info:
+            self.print_diff_mask_area()
+        self.remove_bboxes(show_debug_info)
+
+        if show_pasted_mask:
+            boxx.show(draw_sequence_mask(self.back_mask, self.labels), self.back_img)
+
+
+class RandomCoordOnImage:
+    def __init__(self, image:np.ndarray):
+        h,w = img_height_width(image)
+        x = np.random.randint(0, w)
+        y = np.random.randint(0, h)
+        self.point = (x,y)
+
+def remaining_area_pct(mask_area_before_paste: int, mask_area_after_paste: int):
+    return 1 - (mask_area_before_paste - mask_area_after_paste) / mask_area_before_paste
+
+def is_noise_class(cls_id):
+    return int(cls_id) < 0
+
+
+def stack_grey_img_to_3chnl(grey_img):
+    return np.stack([grey_img for i in range(3)]).transpose(1,2,0)
+
+def draw_sequence_mask(back_mask, labels, copy=True):
+    if copy:
+        back_mask = back_mask.copy()
+    hsv_mask = cv2.cvtColor(stack_grey_img_to_3chnl(back_mask.astype('uint8')), cv2.COLOR_RGB2HSV)
+    value_count = len(np.unique(hsv_mask))
+    brightness_ratio = 255 // value_count
+    hsv_mask[:,:, 1] = hsv_mask[:,:, 1] * brightness_ratio
+    hsv_mask[:,:, 2] = hsv_mask[:,:, 2] * brightness_ratio
+    rgb_mask = cv2.cvtColor(hsv_mask, cv2.COLOR_HSV2RGB)
+    # print(f"img_info(draw_sequence_mask):  {iu.img_info(rgb_mask)}")
+    return iu.draw_bb(rgb_mask, labels, has_cls_id=True)
