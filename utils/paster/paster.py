@@ -250,13 +250,17 @@ class DebugPaster(PasteMaskedImage):
         self.remove_bboxes(show_debug_info)
 
         if show_pasted_mask:
-            drawn_labels_on_mask = draw_sequence_mask(self.back_mask, self.labels)
-            if not np.array_equal(self.visible_bboxes, self.bboxes):
-                visible_bboxes = np.array(self.visible_bboxes)[~np.array(self.bbox_to_remove)]
-                drawn_visible_bbox_on_mask = draw_sequence_mask(self.back_mask, visible_bboxes, has_cls_id=False)
-                boxx.show(drawn_labels_on_mask, self.back_img, drawn_visible_bbox_on_mask)
-            else:
-                boxx.show(drawn_labels_on_mask, self.back_img)
+            self.draw_pasted_mask()
+
+    def draw_pasted_mask(self):
+        drawn_labels_on_mask = draw_sequence_mask(self.back_mask, self.labels)
+        if not np.array_equal(self.visible_bboxes, self.bboxes):
+            visible_bboxes = np.array(self.visible_bboxes)[~np.array(self.bbox_to_remove)]
+            drawn_visible_bbox_on_mask = draw_sequence_mask(self.back_mask, visible_bboxes, has_cls_id=False)
+            boxx.show(drawn_labels_on_mask, self.back_img, drawn_visible_bbox_on_mask)
+        else:
+            boxx.show(drawn_labels_on_mask, self.back_img)
+
 
 
 class RandomCoordOnImage:
