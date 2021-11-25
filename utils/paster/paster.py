@@ -9,7 +9,7 @@ import numpy as np
 
 # for debugger
 import utils.tools.image as iu
-from utils.tools.general import dash
+from utils.tools.general import all_len_is_same, arr_map, dash
 import boxx
 import cv2
 import pandas as pd
@@ -97,81 +97,83 @@ class DebugPaster(PasteMaskedImage):
     def __init__(self, back_img, save_mask=False):
         super().__init__(back_img, save_mask=save_mask)
     
-    
-        self.hyp_dict__overlap_thereshold = 0.4
-        self.bbox_to_remove = []
-        self.labels = []
-        self.labels_before_clean = []
         self.visible_masks = []
         self.visible_fronts = []
         self.front_mask_areas = []
-        self.visible_too_lows = []
+        
+        self.cls_ids = []
         self.bboxes = []
         self.visible_bboxes = []
+        self.labels = []
+        self.labels_before_clean = []
+
+        self.is_noise_classes = []
+        self.is_empty_bboxes = []
+        self.is_visible_too_lows = []
+        self.bbox_to_remove = []
+
+        self.hyp_dict__overlap_thereshold = 0.4
         self.init_debug_info()
 
-    # def paste_object(self, front_img, front_mask, coord: Tuple, bbox_from_visible=False, cls_id=None):
-        
-    #     back_img, bbox, visible_front, visible_mask = super().paste_object(front_img, front_mask, coord, bbox_from_visible=bbox_from_visible)
+    def create_labels(self):
+        if not all_len_is_same(self.cls_ids, self.bboxes):
+            raise ValueError('len of cls_ids and bboxes should be equal')
 
-    #     return back_img, bbox, visible_front, visible_mask
+        self.labels = np.zeros((len(self.bboxes), 5)) #[cls_id, *xyxy]
+        self.labels[:, 0] = self.cls_ids
+        self.labels[:, 1:] = self.bboxes
 
-    def verify_bbox(self, cls_id, bbox):
-        self.debug_info['is_noise_class'].append(is_noise_class(cls_id))
-        self.debug_info['class before replace'].append(cls_id)
-        self.debug_info['len(bbox)'].append(len(bbox))
+    def _verify_labels(self):
+        if not all_len_is_same(self.cls_ids, self.bboxes, self.is_visible_too_lows):
+            raise ValueError('len of all arguments should be equal')
 
+        for cls_id, bbox in zip(self.cls_ids, self.bboxes):
+            self.is_noise_classes.append(is_noise_class(cls_id))
+            self.is_empty_bboxes.append(not len(bbox))
 
-        if is_noise_class(cls_id) or not len(bbox):
-            self.bbox_to_remove.append(True)
-            self.labels_before_clean.append([cls_id, 0,0,0,0]) #cls_id, xyxy
-        else:
-            self.bbox_to_remove.append(False)
-            self.labels_before_clean.append([cls_id, *bbox])
+        flags = [np.array(flag) for flag in [self.is_noise_classes, self.is_empty_bboxes, self.is_visible_too_lows]]
+
+        #label to remove
+        self.bbox_to_remove = flags[0] | flags[1] | flags[2]
+
+        self.debug_info['is_noise_class'] = self.is_noise_classes
+        self.debug_info['empty bbox'] = self.is_empty_bboxes
+        self.debug_info['is_visible_too_lows'] = self.is_visible_too_lows
+        self.debug_info['bbox_to_remove'] = self.bbox_to_remove
+
+    def clean_labels(self):
+        self.check_is_visible_to_low()
+        self._verify_labels()
+        self.labels_before_clean = self.labels.copy()
+        self.labels = self.labels[~self.bbox_to_remove]
+
+        self.debug_info['labels before clean'] = self.labels_before_clean
+        self.debug_info['labels after clean'] = self.labels
+        self.debug_info['bbox_to_remove'] = self.bbox_to_remove
 
     def show_area(self):
         print(f"front_mask area before paste: {self.front_mask_areas}")
         print(f"original pasted visible mask_area: {[mask_area(m) for m in self.visible_masks]}")
         print(f"real visible_mask_area after overlapped by paste: {self.visible_mask_areas}")
 
-    def check_is_visible_to_low(self, show_area_debug_info=False):
+    def check_is_visible_to_low(self):
         self._verify_save_mask()
         self.cal_visible_mask_areas()
-
         self.init_area_debug_info()
+
         for i, mask_area_after_overlapped in enumerate(self.visible_mask_areas):
             mask_area_before_paste = self.front_mask_areas[i]
             area_pct_after_paste = remaining_area_pct(mask_area_before_paste, mask_area_after_overlapped) 
-            self.visible_too_lows.append(area_pct_after_paste < self.hyp_dict__overlap_thereshold)
+            self.is_visible_too_lows.append(area_pct_after_paste < self.hyp_dict__overlap_thereshold)
 
             self.save_area_debug_info(i, mask_area_after_overlapped)
-        if show_area_debug_info:
-            self.display_area_debug_info()
-            
-
-        #visible_bbox
+        
     def find_visible_bboxes(self):
         self._verify_save_mask()
         for i, m in enumerate(self.find_visible_mask_on_back_img()):
             self.visible_bboxes.append(
                 iu.bbox_from_mask(m) if m.any() else self.bboxes[i])
-        self.debug_info['visible_bboxes'] += self.visible_bboxes
-
-    
-    def remove_bboxes(self, show_debug_info=False):
-
-        self.labels_before_clean = np.array(self.labels_before_clean)
-        bbox_to_remove = np.array(self.bbox_to_remove)
-        visible_too_lows = np.array(self.visible_too_lows)
-
-        bbox_to_remove = (bbox_to_remove | visible_too_lows)
-        self.labels = self.labels_before_clean[~bbox_to_remove]
-
-        if show_debug_info:
-            self.debug_info['labels before clean'] += list(self.labels_before_clean)
-            self.debug_info['labels after clean'] += list(self.labels)
-            self.debug_info['bbox_to_remove'] += list(bbox_to_remove)
-            
+        self.debug_info['visible_bboxes'] += self.visible_bboxes            
     
     def print_diff_mask_area(self):
         print(f"front_mask area before paste: {self.front_mask_areas}")
@@ -186,12 +188,14 @@ class DebugPaster(PasteMaskedImage):
 
     def get_debug_info(self):
         # return pd.DataFrame(self.debug_info)
-        class_cols = ['class before replace', 'cls_id', 'is_noise_class']
-        lbl_cols = ['len(bbox)', 'labels before clean', 'labels after clean', 'bboxes', 'visible_bboxes']
+        class_cols = ['cls_id', 'is_noise_class']
+        lbl_cols = ['labels before clean', 'labels after clean', 'bboxes', 'visible_bboxes']
         mask_area_cols = ['front_mask_areas', 'mask_area_after_overlapped', 'pct']
-        bbox_remove_cols = ['visible_too_lows', 'is_noise_class', 'bbox_to_remove']
+        bbox_remove_cols = ['empty bbox', 'is_visible_too_lows', 'is_noise_class', 'bbox_to_remove']
         all_cols = [*class_cols, *lbl_cols, *mask_area_cols, *bbox_remove_cols]
 
+
+        '''jump'''
         self.debug_info = {**self.debug_info, **self.area_debug_info}
 
         #orient index to fill NaN for unequal len of list
@@ -202,11 +206,11 @@ class DebugPaster(PasteMaskedImage):
 
 
     def save_area_debug_info(self, i, mask_area_after_overlapped):
-        self.area_debug_info['cls_id'].append(self.labels_before_clean[i][0])
+        self.area_debug_info['cls_id'].append(self.cls_ids[i])
         self.area_debug_info['pct'].append(remaining_area_pct(self.front_mask_areas[i], mask_area_after_overlapped))
         self.area_debug_info['front_mask_areas'].append(self.front_mask_areas[i])
         self.area_debug_info['mask_area_after_overlapped'].append(mask_area_after_overlapped)
-        self.area_debug_info['visible_too_lows'].append(self.visible_too_lows[i])
+        self.area_debug_info['are_visible_too_lows'].append(self.is_visible_too_lows[i])
 
     def display_area_debug_info(self):
         display(pd.DataFrame(self.area_debug_info))
@@ -215,7 +219,7 @@ class DebugPaster(PasteMaskedImage):
         print(f"cls_id:  {self.labels_before_clean[i][0]}")
         print(f'pct {i}: {remaining_area_pct(self.front_mask_areas[i], mask_area_after_overlapped)}')
         print(f'area {i}: {[self.front_mask_areas[i], mask_area_after_overlapped]}')
-        print(f"visible_too_lows[i]:  {self.visible_too_lows[i]}")
+        print(f"are_visible_too_lows[i]:  {self.are_visible_too_lows[i]}")
         dash()
 
     def batch_pasting_flow(self, n, coco, show_pasted_mask=False, show_debug_info=False, show_area_debug_info=False):
@@ -237,17 +241,19 @@ class DebugPaster(PasteMaskedImage):
             back_img, bbox, visible_front, visible_mask = self.paste_object(cropped_img, bool_mask, point)
 
             self.bboxes.append(bbox)
-            self.verify_bbox(masked_img.cls_id, bbox)
+            self.cls_ids.append(masked_img.cls_id)
             self.visible_masks.append(visible_mask.astype('bool'))
             self.visible_fronts.append(visible_front)
 
+        
 
-        self.debug_info['bboxes'] += self.bboxes
-        self.check_is_visible_to_low(show_area_debug_info)
+        self.debug_info['bboxes'] = self.bboxes
+        self.create_labels()
+        self.clean_labels()
+
         self.find_visible_bboxes()
         if show_area_debug_info:
             self.print_diff_mask_area()
-        self.remove_bboxes(show_debug_info)
 
         if show_pasted_mask:
             self.draw_pasted_mask()
