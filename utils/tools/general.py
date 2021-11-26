@@ -8,6 +8,9 @@ from IPython.display import display, display_html
 from typing import List, Dict, Union
 
 
+def all_len_is_same(*args):
+    return all(len(args[0]) == len(_arg) for _arg in args[1:])
+
 def dash(n=50):
 	print('-'*n)
 
